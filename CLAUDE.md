@@ -38,6 +38,30 @@ SEC EDGAR Bulk Feeds
 
 ---
 
+## Development Environment
+
+**Conda environment name:** `alphaguard` | **Python:** 3.11
+
+```bash
+# One-time setup
+conda env create -f environment.yml
+
+# Every session
+conda activate alphaguard
+
+# After pyproject.toml exists (CL 1 onwards), install the package in editable mode
+pip install -e .
+
+# If environment.yml changes (new deps added)
+conda env update -f environment.yml --prune
+```
+
+`environment.yml` uses Tsinghua mirrors (`mirrors.tuna.tsinghua.edu.cn`) for all conda channels. Pip packages are installed directly from PyPI.
+
+**Import note:** `edgartools` installs as the package `edgar` — use `import edgar`, not `import edgartools`.
+
+---
+
 ## Development Process (Google-Style)
 
 **The mandatory sequence for every feature: Design Doc → Approval → Code (CL by CL).**
