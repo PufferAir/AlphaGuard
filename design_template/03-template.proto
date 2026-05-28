@@ -1,0 +1,66 @@
+// NexusForge Protobuf Schema Template
+
+syntax = "proto3";
+
+package nexusforge.proto;
+
+option go_package = "github.com/nexusforge/nexusforge/proto";
+option java_package = "com.nexusforge.proto";
+option java_outer_classname = "ExampleProto";
+
+// [Module name] messages and services for cross-layer communication
+
+// ---- Data Models ----
+
+message APIKey {
+  string key_id = 1;          // Unique key identifier
+  string secret_hash = 2;     // BCrypt hash (never plaintext)
+  string owner_id = 3;        // User or Team ID
+  string project_id = 4;      // Project ID
+  repeated string scopes = 5; // ["model.inference", "model.embed"]
+  QuotaConfig quota = 6;      // Quota settings
+  RateLimitConfig rate_limit = 7;
+  KeyStatus status = 8;       // ACTIVE, REVOKED, EXPIRED
+  int64 created_at_unix = 9;  // Unix timestamp
+  int64 expires_at_unix = 10; // Unix timestamp or 0 if no expiry
+}
+
+message QuotaConfig {
+  int64 daily_tokens = 1;     // Tokens per day or -1 for unlimited
+  int64 monthly_tokens = 2;   // Tokens per month or -1 for unlimited
+  double daily_usd = 3;       // USD limit per day or -1.0 for unlimited
+  double monthly_usd = 4;     // USD limit per month or -1.0 for unlimited
+  int32 reset_hour_utc = 5;   // Hour (0-23 UTC) when quota resets
+}
+
+message RateLimitConfig {
+  int32 requests_per_minute = 1;  // RPM limit
+  int32 tokens_per_minute = 2;    // TPM limit
+  int32 tokens_per_second = 3;    // TPS limit
+}
+
+message UsageEvent {
+  string key_id = 1;
+  int64 timestamp_unix = 2;
+  string model = 3;           // "deepseek-chat"
+  int32 tokens_used = 4;
+  double cost_usd = 5;
+  string request_id = 6;      // For tracing
+}
+
+// ---- Enums ----
+
+enum KeyStatus {
+  KEY_STATUS_UNSPECIFIED = 0;
+  KEY_STATUS_ACTIVE = 1;
+  KEY_STATUS_REVOKED = 2;
+  KEY_STATUS_EXPIRED = 3;
+}
+
+// ---- Services (if applicable) ----
+
+// service TokenFactory {
+//   rpc CreateKey(CreateKeyRequest) returns (APIKey);
+//   rpc CheckQuota(QuotaRequest) returns (QuotaDecision);
+// }
+
