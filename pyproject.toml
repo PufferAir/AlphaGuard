@@ -14,6 +14,9 @@ dependencies = [
     "pydantic>=2.0",
 ]
 
+[project.scripts]
+alphaguard-sync = "alphaguard.ingestion.entrypoint:main"
+
 [project.optional-dependencies]
 dev = ["ruff>=0.4.0", "mypy>=1.10.0", "pytest>=8.0", "pytest-cov>=5.0"]
 

@@ -1,0 +1,19 @@
+[Unit]
+Description=AlphaGuard — SEC EDGAR full sync (one-shot)
+Documentation=https://github.com/your-org/AlphaGuard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=alphaguard
+Group=alphaguard
+EnvironmentFile=/etc/alphaguard/env
+ExecStart=/opt/alphaguard/bin/alphaguard-sync
+StandardOutput=journal
+StandardError=journal
+# Full sync downloads ~30 GB; allow up to 8 hours.
+TimeoutStartSec=28800
+
+[Install]
+WantedBy=multi-user.target

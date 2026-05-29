@@ -1,0 +1,16 @@
+[Unit]
+Description=AlphaGuard — SEC EDGAR incremental sync (daily)
+Documentation=https://github.com/your-org/AlphaGuard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=alphaguard
+Group=alphaguard
+EnvironmentFile=/etc/alphaguard/env
+ExecStart=/usr/local/bin/alphaguard-incremental-sync
+StandardOutput=journal
+StandardError=journal
+# Incremental sync is submissions-only (~1–2 GB); 2 hours is generous.
+TimeoutStartSec=7200

@@ -1,0 +1,8 @@
+# Production runtime dependencies — no dev tools.
+# Generated from pyproject.toml [project.dependencies].
+# Install with: pip install -r requirements.txt && pip install -e .
+edgartools>=2.0
+pyarrow>=14.0
+lxml>=5.0
+clickhouse-driver>=0.2.9
+pydantic>=2.0

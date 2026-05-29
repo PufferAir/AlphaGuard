@@ -1,0 +1,15 @@
+[Unit]
+Description=AlphaGuard — daily incremental SEC EDGAR sync timer
+Documentation=https://github.com/your-org/AlphaGuard
+
+[Timer]
+# Fire daily at 02:00 UTC. RandomizedDelaySec spreads load if multiple
+# instances run (avoids all hitting SEC servers at the same second).
+OnCalendar=*-*-* 02:00:00 UTC
+RandomizedDelaySec=600
+# Persistent=true means if the VM was off at 02:00, the timer fires on
+# next boot instead of skipping the run.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
