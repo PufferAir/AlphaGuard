@@ -1,0 +1,26 @@
+# Secrets
+.env
+
+# Data directories
+data/
+*.parquet
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+
+# Conda artifacts
+condaenv.*.requirements.txt
