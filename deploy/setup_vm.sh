@@ -19,6 +19,12 @@ log() { echo "[setup] $*"; }
 # ---------------------------------------------------------------------------
 log "Updating apt and installing Python 3.11..."
 apt-get update -qq
+# software-properties-common provides add-apt-repository
+apt-get install -y -qq software-properties-common
+# deadsnakes PPA provides stable 3.11.x releases; the default Ubuntu 22.04 apt
+# repo ships 3.11.0rc1 which breaks edgartools' version-string parser.
+add-apt-repository -y ppa:deadsnakes/ppa
+apt-get update -qq
 apt-get install -y -qq python3.11 python3.11-venv python3.11-dev build-essential
 
 # ---------------------------------------------------------------------------
