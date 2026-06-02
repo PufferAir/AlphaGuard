@@ -1,0 +1,13 @@
+{
+  "cik": "0000000001",
+  "tickers": ["TEST"],
+  "name": "Test Corp",
+  "filings": {
+    "recent": {
+      "form": ["10-K"],
+      "filingDate": ["2023-01-15"],
+      "reportDate": ["2022-12-31"],
+      "isXBRL": [true]
+    }
+  }
+}

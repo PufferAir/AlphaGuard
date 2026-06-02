@@ -39,6 +39,14 @@ plugins = ["pydantic.mypy"]
 module = ["edgar", "edgar.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=alphaguard --cov-report=term-missing --cov-fail-under=80"

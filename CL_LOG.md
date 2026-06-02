@@ -8,6 +8,17 @@ Chronological record of every merged CL. Each entry: CL ID, date, title, scope s
 
 Design doc: [`design/01-phase1-ingestion.md`](design/01-phase1-ingestion.md) (Status: Approved, 2026-05-28)
 
+### CL 3 — XBRL Parser + Parquet Writer
+
+- **Date:** 2026-06-02
+- **Scope:** `parse_filing()` (soft-fail XBRL extraction via `Financials.extract()` + exact-match-preferred label-search fallback for gross_profit/retained_earnings), `_parse_cik_worker` (module-level multiprocessing worker), `_init_worker` (Pool initializer for one-time edgar storage setup), `_lookback_cutoff` (calendar-year arithmetic with Feb 29 clamp), `parse_universe()` (pool-based CIK enumeration with overflow-file filter and `workers>=1` guard), and `write_parquet()` (year-partitioned Parquet output). Added `_extract_from_statement()` private helper for DataFrame label search. Added mypy overrides for pandas/pyarrow. Added two fixture JSON files under `tests/fixtures/` and a `TestParseFilingFromFixture` class that loads them.
+- **Files:** `alphaguard/ingestion/parser.py`, `alphaguard/ingestion/writer.py`, `tests/test_parser.py`, `tests/test_writer.py`, `tests/fixtures/10k_sample.json`, `tests/fixtures/10k_custom_taxonomy.json`, `pyproject.toml` (added pandas/pyarrow mypy overrides)
+- **Tests:** 42/42 new tests passing (88/88 total), 94% coverage on `parser.py`, 100% on `writer.py`
+- **Gates:** ✅ ruff ✅ mypy --strict ✅ pytest 97% overall coverage
+- **Design doc reference:** § CL Breakdown — CL 3
+
+---
+
 ### CL 2 — Bulk Downloader
 
 - **Date:** 2026-05-28

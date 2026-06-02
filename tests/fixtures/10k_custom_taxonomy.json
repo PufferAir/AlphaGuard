@@ -1,0 +1,13 @@
+{
+  "cik": "0000000002",
+  "tickers": [],
+  "name": "Custom Taxonomy Corp",
+  "filings": {
+    "recent": {
+      "form": ["10-K"],
+      "filingDate": ["2023-02-10"],
+      "reportDate": ["2022-12-31"],
+      "isXBRL": [true]
+    }
+  }
+}
