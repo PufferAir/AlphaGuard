@@ -6,6 +6,18 @@ Chronological record of every merged CL. Each entry: CL ID, date, title, scope s
 
 ## Phase 1 — SEC EDGAR Bulk Ingestion Pipeline
 
+### CL 5 — Pipeline Orchestrator + CLI
+
+- **Date:** 2026-06-02
+- **Scope:** `run_phase1()` tying sync → parse → write → load into a single callable with per-stage progress logging. `main()` entry point for `python -m alphaguard.pipeline.phase1`: loads config from env, runs the pipeline, prints `PipelineResult` as JSON to stdout, exits 0 on success / non-zero on config or runtime error. Logging configured via `LOG_LEVEL` env var (default `INFO`), stdout only. Three integration tests (skipped without local ClickHouse) validate E2E row insertion, PIT slice correctness, and idempotent re-run via `FINAL`.
+- **Files:** `alphaguard/pipeline/__init__.py`, `alphaguard/pipeline/phase1.py`, `tests/test_pipeline_phase1.py`
+- **Tests:** 19 new tests (16 unit + 3 integration, skipped without local ClickHouse); 98% coverage on `phase1.py`; 97% overall
+- **Gates:** ✅ ruff ✅ mypy --strict ✅ pytest 97% overall coverage
+- **Design doc reference:** § CL Breakdown — CL 5
+
+---
+
+
 Design doc: [`design/01-phase1-ingestion.md`](design/01-phase1-ingestion.md) (Status: Approved, 2026-05-28)
 
 ### CL 4 — ClickHouse Schema + Loader
