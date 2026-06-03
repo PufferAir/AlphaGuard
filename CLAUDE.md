@@ -60,6 +60,21 @@ conda env update -f environment.yml --prune
 
 **Import note:** `edgartools` installs as the package `edgar` — use `import edgar`, not `import edgartools`.
 
+### Running Phase 1
+
+Two entry points; both read config from `.env` / environment variables (see `.env.example`):
+
+```bash
+# Full pipeline: sync → parse → write → load (CL 5 orchestrator)
+python -m alphaguard.pipeline.phase1
+
+# Sync-only (used by the systemd timers in deploy/)
+alphaguard-sync                                  # full bulk pull
+alphaguard-sync --since-date 2026-05-01          # incremental
+```
+
+`deploy/` contains the VM bootstrap script and systemd unit/timer files for the offshore ingestion VPS; see `deploy/DEPLOYMENT.md` for the provisioning runbook.
+
 ---
 
 ## Development Process (Google-Style)
