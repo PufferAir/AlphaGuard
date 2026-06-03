@@ -47,6 +47,10 @@ ignore_missing_imports = true
 module = ["pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["clickhouse_driver", "clickhouse_driver.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=alphaguard --cov-report=term-missing --cov-fail-under=80"

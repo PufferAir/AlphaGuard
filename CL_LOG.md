@@ -8,6 +8,17 @@ Chronological record of every merged CL. Each entry: CL ID, date, title, scope s
 
 Design doc: [`design/01-phase1-ingestion.md`](design/01-phase1-ingestion.md) (Status: Approved, 2026-05-28)
 
+### CL 4 — ClickHouse Schema + Loader
+
+- **Date:** 2026-06-02
+- **Scope:** `create_schema()` (idempotent DDL for `alphaguard.filings` ReplacingMergeTree, partitioned by `toYear(filing_date)`, ordered by `(ticker, filing_date, period_end)`), `validate_db()` (regex guard against SQL-identifier injection in f-string interpolation), and `load_to_clickhouse()` (recursive Parquet → CH insert; narrow try/except around `pq.read_table` so ClickHouse-side errors propagate as `clickhouse_driver.errors.Error` per the design-doc contract; assumes `create_schema` ran first). Integration tests honor `CLICKHOUSE_HOST`/`CLICKHOUSE_PORT` env vars and are skipped when no server is reachable. Added mypy override for `clickhouse_driver`.
+- **Files:** `alphaguard/db/__init__.py`, `alphaguard/db/schema.py`, `alphaguard/db/loader.py`, `tests/test_loader.py`, `pyproject.toml` (added clickhouse_driver mypy override)
+- **Tests:** 21 new tests (17 unit + 4 integration, skipped without local ClickHouse); 100% coverage on `schema.py` and `loader.py`
+- **Gates:** ✅ ruff ✅ mypy --strict ✅ pytest 100% coverage on new code
+- **Design doc reference:** § CL Breakdown — CL 4
+
+---
+
 ### CL 3 — XBRL Parser + Parquet Writer
 
 - **Date:** 2026-06-02
