@@ -69,10 +69,12 @@ sudo bash /opt/alphaguard-repo/deploy/setup_vm.sh
 The script is idempotent — safe to re-run after code updates. It will:
 
 - Install Python 3.11
+- Install ClickHouse server and client (from the official apt repository), enable and start the service, and wait until it is accepting connections before proceeding
 - Create a `alphaguard` system user (no login shell)
 - Create `/data/edgar` and `/data/parquet` and set ownership
 - Build a venv at `/opt/alphaguard` and `pip install -e .`
-- Install all three systemd units and the incremental sync wrapper at `/usr/local/bin/alphaguard-incremental-sync`
+- Install systemd units: `alphaguard-sync.service`, `alphaguard-sync-incremental.service`, `alphaguard-sync-incremental.timer`, `alphaguard-pipeline.service`
+- Install helper scripts: `/usr/local/bin/alphaguard-incremental-sync`, `/usr/local/bin/alphaguard-run-tests`
 
 ---
 
@@ -109,7 +111,76 @@ Wait for the service to reach `exited (status=0/SUCCESS)` before continuing.
 
 ---
 
-## Step 7 — Enable the daily incremental sync
+## Step 7 — Run the full pipeline (sync → parse → write → load)
+
+Run the complete Phase 1 pipeline. Stage 1 re-syncs EDGAR idempotently (fast, no re-downloads), then Stages 2–4 parse all filings, write Parquet partitions, and load them into ClickHouse:
+
+```bash
+sudo systemctl start alphaguard-pipeline
+sudo journalctl -u alphaguard-pipeline -f      # tail logs live
+```
+
+Wait for `exited (status=0/SUCCESS)`. The final log line will contain a JSON `PipelineResult` with `load.rows_inserted > 0`.
+
+---
+
+## Step 8 — Run integration tests
+
+Verify all acceptance criteria automatically:
+
+```bash
+sudo /usr/local/bin/alphaguard-run-tests
+```
+
+This script exports the production env vars, activates the venv, and runs `pytest tests/ -v --tb=short` from the repo. The 7 integration tests that were previously skipped (`TestPhase1Integration` × 3, `TestClickHouseIntegration` × 4) will now execute against the live ClickHouse instance.
+
+Expected: **95 tests pass, 0 fail.**
+
+---
+
+## Step 9 — Acceptance criteria verification (manual)
+
+```bash
+clickhouse-client
+```
+
+```sql
+-- 1. Confirm data was loaded
+SELECT count() FROM alphaguard.filings FINAL;
+
+-- 2. PIT correctness: must return only rows with filing_date before 2020
+SELECT count() FROM alphaguard.filings WHERE filing_date < '2020-01-01';
+
+-- 3. Spot-check 5 known tickers against EDGAR web UI
+--    Confirm filing_date matches SEC publication date for each ticker's most recent 10-K.
+SELECT ticker, filing_date, form_type
+FROM alphaguard.filings FINAL
+WHERE ticker IN ('AAPL', 'MSFT', 'KO', 'JPM', 'BRK-B')
+ORDER BY ticker, filing_date DESC
+LIMIT 25;
+```
+
+---
+
+## Step 10 — Idempotency check
+
+Run the pipeline a second time and confirm the row count is unchanged (ReplacingMergeTree dedup):
+
+```bash
+# Record count before
+clickhouse-client --query "SELECT count() FROM alphaguard.filings FINAL"
+
+# Re-run pipeline
+sudo systemctl start alphaguard-pipeline
+sudo journalctl -u alphaguard-pipeline -f
+
+# Confirm count unchanged
+clickhouse-client --query "SELECT count() FROM alphaguard.filings FINAL"
+```
+
+---
+
+## Step 11 — Enable the daily incremental sync
 
 ```bash
 sudo systemctl enable --now alphaguard-sync-incremental.timer
@@ -133,21 +204,27 @@ of skipping the run.
 
 ```bash
 sudo systemctl status alphaguard-sync
+sudo systemctl status alphaguard-pipeline
 sudo systemctl status alphaguard-sync-incremental
 sudo systemctl status alphaguard-sync-incremental.timer
+sudo systemctl status clickhouse-server
 ```
 
 ### Logs
 
 ```bash
-# Full sync logs
+# Full EDGAR sync logs
 sudo journalctl -u alphaguard-sync --since today
+
+# Full pipeline logs (parse + write + load)
+sudo journalctl -u alphaguard-pipeline --since today
 
 # Incremental sync logs
 sudo journalctl -u alphaguard-sync-incremental --since today
 
 # Follow live
 sudo journalctl -u alphaguard-sync -f
+sudo journalctl -u alphaguard-pipeline -f
 ```
 
 ### Manual incremental run (for testing)
@@ -187,12 +264,14 @@ sudo /opt/alphaguard/bin/pip install -q -e /opt/alphaguard-repo
 ```
 /opt/alphaguard/              Python venv + installed package
 /opt/alphaguard-repo/         Cloned repo (source of truth)
-/usr/local/bin/alphaguard-incremental-sync   Incremental sync wrapper script
+/usr/local/bin/alphaguard-incremental-sync   Incremental sync wrapper
+/usr/local/bin/alphaguard-run-tests          Integration test runner
 /etc/alphaguard/env           Runtime env vars (secrets live here)
 /data/edgar/                  SEC EDGAR bulk archive (~30 GB)
 /data/parquet/                Parsed Parquet output (Phase 1 CL 3+)
 /var/lib/alphaguard/          State files (last_sync_date)
-/etc/systemd/system/          alphaguard-sync.service
-                              alphaguard-sync-incremental.service
-                              alphaguard-sync-incremental.timer
+/etc/systemd/system/          alphaguard-sync.service              (EDGAR download only)
+                              alphaguard-pipeline.service          (full pipeline: sync→parse→write→load)
+                              alphaguard-sync-incremental.service  (daily submissions-only sync)
+                              alphaguard-sync-incremental.timer    (triggers at 02:00 UTC)
 ```

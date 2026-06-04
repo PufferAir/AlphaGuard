@@ -1,0 +1,24 @@
+[Unit]
+Description=AlphaGuard — Phase 1 full pipeline (sync → parse → write → load)
+Documentation=https://github.com/your-org/AlphaGuard
+After=network-online.target clickhouse-server.service
+Wants=network-online.target
+Requires=clickhouse-server.service
+# Prevent concurrent execution with the standalone EDGAR sync service — both
+# call sync_bulk_edgar against the same EDGAR_DATA_DIR with no file locking.
+Conflicts=alphaguard-sync.service
+
+[Service]
+Type=oneshot
+User=alphaguard
+Group=alphaguard
+EnvironmentFile=/etc/alphaguard/env
+ExecStart=/opt/alphaguard/bin/python -m alphaguard.pipeline.phase1
+StandardOutput=journal
+StandardError=journal
+# Four sequential stages: sync (~2–6 h) + parse + write + load.
+# 24 hours covers the worst-case combination on a spinning-disk VM.
+TimeoutStartSec=86400
+
+[Install]
+WantedBy=multi-user.target

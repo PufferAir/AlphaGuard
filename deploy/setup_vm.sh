@@ -28,7 +28,65 @@ apt-get update -qq
 apt-get install -y -qq python3.11 python3.11-venv python3.11-dev build-essential
 
 # ---------------------------------------------------------------------------
-# 2. System user
+# 2. ClickHouse server
+# ---------------------------------------------------------------------------
+if ! command -v clickhouse-server &>/dev/null; then
+    log "Installing ClickHouse server..."
+    apt-get install -y -qq apt-transport-https ca-certificates curl gnupg
+
+    # Add official ClickHouse apt repository (idempotent).
+    ARCH="$(dpkg --print-architecture)"
+    KEYRING="/usr/share/keyrings/clickhouse-keyring.gpg"
+    if [ ! -f "$KEYRING" ]; then
+        # Discover the latest keyring package from the directory listing so the
+        # script is not pinned to a specific version that may be removed from CDN.
+        # Pattern includes hyphens to match Debian revision suffixes (e.g. 2023.8.15.15114-1).
+        LATEST_KEYRING="$(curl -fsSL 'https://packages.clickhouse.com/deb/pool/main/c/clickhouse-keyring/' \
+            | grep -oE 'clickhouse-keyring_[0-9][0-9.+-]*_all\.deb' \
+            | sort -V | tail -1)"
+        if [ -z "$LATEST_KEYRING" ]; then
+            echo "[setup] ERROR: Could not resolve latest ClickHouse keyring package." >&2
+            exit 1
+        fi
+        curl -fsSL "https://packages.clickhouse.com/deb/pool/main/c/clickhouse-keyring/${LATEST_KEYRING}" \
+            -o /tmp/clickhouse-keyring.deb
+        dpkg -i /tmp/clickhouse-keyring.deb
+        rm /tmp/clickhouse-keyring.deb
+    fi
+
+    if [ ! -f /etc/apt/sources.list.d/clickhouse.list ]; then
+        echo "deb [signed-by=${KEYRING} arch=${ARCH}] https://packages.clickhouse.com/deb stable main" \
+            > /etc/apt/sources.list.d/clickhouse.list
+    fi
+
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+        clickhouse-server clickhouse-client
+else
+    log "ClickHouse already installed — skipping."
+fi
+
+# Enable and start; no-op if already active.
+systemctl enable clickhouse-server
+systemctl start  clickhouse-server
+
+# Wait up to 60 s for ClickHouse to accept connections before continuing.
+# Cold-start on a spinning-disk VM can exceed 30 s; 60 s is a safe upper bound.
+log "Waiting for ClickHouse to become ready..."
+for i in $(seq 1 60); do
+    if clickhouse-client --query "SELECT 1" &>/dev/null; then
+        log "ClickHouse is ready."
+        break
+    fi
+    if [ "$i" -eq 60 ]; then
+        echo "[setup] ERROR: ClickHouse did not start within 60 seconds." >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+# ---------------------------------------------------------------------------
+# 3. System user
 # ---------------------------------------------------------------------------
 if ! id "$ALPHAGUARD_USER" &>/dev/null; then
     log "Creating system user: $ALPHAGUARD_USER"
@@ -38,7 +96,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Data directories
+# 4. Data directories
 # ---------------------------------------------------------------------------
 for dir in "$DATA_DIR/edgar" "$DATA_DIR/parquet"; do
     if [ ! -d "$dir" ]; then
@@ -49,13 +107,13 @@ for dir in "$DATA_DIR/edgar" "$DATA_DIR/parquet"; do
 done
 
 # ---------------------------------------------------------------------------
-# 4. State directory (stores last_sync_date for incremental runs)
+# 5. State directory (stores last_sync_date for incremental runs)
 # ---------------------------------------------------------------------------
 mkdir -p "$STATE_DIR"
 chown "$ALPHAGUARD_USER:$ALPHAGUARD_USER" "$STATE_DIR"
 
 # ---------------------------------------------------------------------------
-# 5. Config directory
+# 6. Config directory
 # ---------------------------------------------------------------------------
 mkdir -p "$CONFIG_DIR"
 if [ ! -f "$CONFIG_DIR/env" ]; then
@@ -68,7 +126,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Python virtual environment
+# 7. Python virtual environment
 # ---------------------------------------------------------------------------
 if [ ! -d "$VENV_DIR" ]; then
     log "Creating venv at $VENV_DIR..."
@@ -82,14 +140,15 @@ log "Installing Python dependencies..."
 chown -R "$ALPHAGUARD_USER:$ALPHAGUARD_USER" "$VENV_DIR"
 
 # ---------------------------------------------------------------------------
-# 7. Helper scripts
+# 8. Helper scripts
 # ---------------------------------------------------------------------------
 install -m 755 "$REPO_DIR/deploy/run_incremental_sync.sh" /usr/local/bin/alphaguard-incremental-sync
+install -m 755 "$REPO_DIR/deploy/run_integration_tests.sh" /usr/local/bin/alphaguard-run-tests
 
 # ---------------------------------------------------------------------------
-# 8. systemd units
+# 9. systemd units
 # ---------------------------------------------------------------------------
-for unit in alphaguard-sync.service alphaguard-sync-incremental.service alphaguard-sync-incremental.timer; do
+for unit in alphaguard-sync.service alphaguard-sync-incremental.service alphaguard-sync-incremental.timer alphaguard-pipeline.service; do
     log "Installing systemd unit: $unit"
     cp "$REPO_DIR/deploy/$unit" "$SYSTEMD_DIR/$unit"
 done
@@ -111,11 +170,19 @@ cat <<EOF
        Set SEC_USER_AGENT to "AlphaGuard/1.0 your@email.com"
        Adjust EDGAR_DATA_DIR / PARQUET_OUTPUT_DIR if you mounted a separate volume.
 
-    2. Run the initial FULL sync (~30 GB, expect 2–6 hours):
+    2. Run the initial FULL EDGAR sync (~30 GB, expect 2–6 hours):
          sudo systemctl start alphaguard-sync
          sudo journalctl -u alphaguard-sync -f
 
-    3. After the full sync completes, enable daily incremental syncs:
+    3. After the sync completes, run the full pipeline (sync → parse → write → load).
+       Note: the pipeline re-runs sync idempotently as Stage 1 before parsing.
+         sudo systemctl start alphaguard-pipeline
+         sudo journalctl -u alphaguard-pipeline -f
+
+    4. Run the integration test suite to verify correctness:
+         sudo /usr/local/bin/alphaguard-run-tests
+
+    5. Enable daily incremental syncs:
          sudo systemctl enable --now alphaguard-sync-incremental.timer
          sudo systemctl list-timers alphaguard-sync-incremental.timer
 ==========================================================================
